@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AutoDeploy | Hash-Based Intelligent Deployment System</title>
+    <meta name="description" content="Automated zero-overhead deployment system with SHA-256 fingerprint change detection, S3 static asset splitting, and EC2 server deployment.">
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <div class="app-wrapper">
+        <!-- Top Header Navigation -->
+        <header class="app-header">
+            <div class="header-brand">
+                <div class="logo-icon">
+                    <i class="fa-solid fa-layer-group"></i>
+                </div>
+                <div class="logo-text">
+                    <h1>AutoDeploy <span>v1.0</span></h1>
+                    <p>Hash-Based Zero-Redundancy Deployment Pipeline</p>
+                </div>
+            </div>
+
+            <div class="header-status">
+                <div class="status-pill" id="modePill">
+                    <span class="pulse-dot"></span>
+                    <span id="modeText">Checking Status...</span>
+                </div>
+                <div class="cloud-badge" id="cloudBadge" title="Cloud target status">
+                    <i class="fa-brands fa-aws"></i>
+                    <span id="cloudDetails">S3 & EC2 Connected</span>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Layout Container -->
+        <main class="main-container">
+            <!-- Left Column: Upload & Deployment Form -->
+            <section class="card glass-card deploy-section">
+                <div class="card-header">
+                    <h2><i class="fa-solid fa-rocket"></i> Deploy Project</h2>
+                    <p>Upload a project zip archive to trigger deterministic change analysis</p>
+                </div>
+
+                <form id="deployForm" class="deploy-form">
+                    <!-- Project Selector Field -->
+                    <div class="form-group">
+                        <label for="projectSelect">Project Target <span class="required">*</span></label>
+                        <div class="project-input-group">
+                            <div class="select-wrapper">
+                                <i class="fa-solid fa-folder-open input-icon"></i>
+                                <select id="projectSelect" class="form-control">
+                                    <option value="" disabled selected>-- Select Existing Project --</option>
+                                </select>
+                            </div>
+                            <button type="button" id="btnNewProject" class="btn btn-secondary">
+                                <i class="fa-solid fa-plus"></i> New Project
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- New Project Name Modal / Inline Field -->
+                    <div id="newProjectBox" class="form-group hidden-box">
+                        <label for="newProjectInput">Create New Project Name</label>
+                        <div class="input-with-icon">
+                            <i class="fa-solid fa-tag input-icon"></i>
+                            <input type="text" id="newProjectInput" class="form-control" placeholder="e.g. ecommerce-web-app" />
+                        </div>
+                    </div>
+
+                    <!-- Drag & Drop Zip File Upload Zone -->
+                    <div class="form-group">
+                        <label>Project Zip Archive (.zip) <span class="required">*</span></label>
+                        <div class="drop-zone" id="dropZone">
+                            <input type="file" id="zipFile" name="zip_file" accept=".zip" class="file-input" />
+                            
+                            <div class="drop-zone-content" id="dropZonePrompt">
+                                <div class="upload-icon-circle">
+                                    <i class="fa-solid fa-cloud-arrow-up"></i>
+                                </div>
+                                <p class="drop-title">Drag & drop your project <code>.zip</code> file here</p>
+                                <p class="drop-subtitle">or <span class="browse-link">browse files</span> from your computer</p>
+                                <div class="drop-meta">
+                                    <span><i class="fa-solid fa-shield-halved"></i> Zip-Slip Protected</span>
+                                    <span><i class="fa-solid fa-fingerprint"></i> SHA-256 Hashed</span>
+                                    <span><i class="fa-solid fa-weight-hanging"></i> Max 50 MB</span>
+                                </div>
+                            </div>
+
+                            <!-- Selected File Information State -->
+                            <div class="selected-file-info hidden" id="fileInfo">
+                                <div class="file-icon">
+                                    <i class="fa-solid fa-file-zipper"></i>
+                                </div>
+                                <div class="file-details">
+                                    <h4 id="fileName">project-build.zip</h4>
+                                    <p id="fileSize">0 MB</p>
+                                </div>
+                                <button type="button" class="btn-icon" id="btnRemoveFile" title="Remove file">
+                                    <i class="fa-solid fa-xmark"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Submit CTA -->
+                    <div class="form-actions">
+                        <button type="submit" id="btnDeploy" class="btn btn-primary btn-block btn-lg" disabled>
+                            <span class="btn-text"><i class="fa-solid fa-bolt"></i> Analyze & Deploy</span>
+                            <span class="btn-spinner hidden"><i class="fa-solid fa-circle-notch fa-spin"></i> Processing Hashing & Deploy...</span>
+                        </button>
+                    </div>
+                </form>
+
+                <!-- Result Outcome Panel -->
+                <div id="resultPanel" class="result-panel hidden">
+                    <!-- Outcome Card Banner -->
+                    <div class="outcome-card" id="outcomeCard">
+                        <div class="outcome-header">
+                            <div class="outcome-badge" id="outcomeBadge">
+                                <i id="outcomeIcon" class="fa-solid"></i>
+                                <span id="outcomeTitle">Deployed Successfully</span>
+                            </div>
+                            <span class="outcome-time" id="outcomeTime">Just now</span>
+                        </div>
+
+                        <p class="outcome-message" id="outcomeMessage">Deployment details here...</p>
+
+                        <!-- Fingerprint & Manifest Details Grid -->
+                        <div class="outcome-details-grid" id="outcomeDetailsGrid">
+                            <div class="detail-item full-width">
+                                <span class="detail-label"><i class="fa-solid fa-fingerprint"></i> SHA-256 Folder Fingerprint</span>
+                                <div class="fingerprint-box">
+                                    <code id="fingerprintCode">e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855</code>
+                                    <button class="btn-copy" id="btnCopyHash" title="Copy SHA-256 Hash"><i class="fa-regular fa-copy"></i></button>
+                                </div>
+                            </div>
+
+                            <div class="detail-item">
+                                <span class="detail-label"><i class="fa-solid fa-cloud"></i> S3 Static Assets</span>
+                                <span class="detail-value" id="s3Count">0 files</span>
+                            </div>
+
+                            <div class="detail-item">
+                                <span class="detail-label"><i class="fa-solid fa-server"></i> EC2 Server Files</span>
+                                <span class="detail-value" id="ec2Count">0 files</span>
+                            </div>
+
+                            <div class="detail-item full-width" id="restartLogItem">
+                                <span class="detail-label"><i class="fa-solid fa-terminal"></i> EC2 SSH Execution</span>
+                                <div class="console-box" id="restartLogBox">Service restarted cleanly.</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Right Column: Projects Overview & History Viewer -->
+            <section class="card glass-card history-section">
+                <div class="card-header flex-between">
+                    <div>
+                        <h2><i class="fa-solid fa-clock-rotate-left"></i> Deployment History</h2>
+                        <p>Track project fingerprints and automated deployment records</p>
+                    </div>
+                    <button id="btnRefreshHistory" class="btn btn-secondary btn-sm" title="Refresh project history">
+                        <i class="fa-solid fa-rotate-right"></i> Refresh
+                    </button>
+                </div>
+
+                <!-- Projects Navigation Tabs -->
+                <div class="project-tabs" id="projectTabs">
+                    <span class="no-projects-text">No active projects found. Upload a zip to create one!</span>
+                </div>
+
+                <!-- History Timeline List -->
+                <div class="history-content" id="historyContent">
+                    <div class="empty-state" id="emptyHistoryState">
+                        <i class="fa-solid fa-folder-open"></i>
+                        <h3>Select a project above to inspect history</h3>
+                        <p>View past SHA-256 fingerprints, file split metrics, and deployment timestamps.</p>
+                    </div>
+
+                    <div class="timeline-list hidden" id="timelineList">
+                        <!-- Dynamic timeline items injected by main.js -->
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <!-- Footer -->
+        <footer class="app-footer">
+            <p>Hash-Based Auto-Deploy System &bull; Clean S3 / EC2 Architecture &bull; SHA-256 Deterministic Fingerprinting</p>
+        </footer>
+    </div>
+
+    <!-- JS Scripts -->
+    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+</body>
+</html>

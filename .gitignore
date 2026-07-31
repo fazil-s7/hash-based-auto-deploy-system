@@ -1,0 +1,24 @@
+# Environment & Secrets
+.env
+*.env
+
+# Python Cache
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# Local Temporary & Mock Data
+tmp_uploads/
+mock_s3_storage/
+mock_ec2_target/
+*.db
+history_mock.db
+
+# Test Zips
+sample_project_v1.zip
+sample_project_v2.zip
+
+# IDEs
+.vscode/
+.idea/
